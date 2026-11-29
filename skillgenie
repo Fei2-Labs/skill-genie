@@ -606,7 +606,9 @@ def sync_repo(entry, is_dry, do_clean, copy_mode):
 
     # Remote repo — clone or pull into REMOTE_CACHE
     repo = entry["repo"]
-    repo_dir = REMOTE_CACHE / repo.replace("/", "_")
+    ref = entry.get("ref")  # optional branch or tag; default is the repo's default branch
+    cache_name = repo.replace("/", "_") + (f"@{ref}" if ref else "")
+    repo_dir = REMOTE_CACHE / cache_name
 
     if do_clean and repo_dir.exists():
         info(f"Cleaning cache for {repo}")
@@ -617,7 +619,8 @@ def sync_repo(entry, is_dry, do_clean, copy_mode):
         info(f"Cloning {repo}...")
         if not is_dry:
             result = subprocess.run(
-                ["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(repo_dir)],
+                ["git", "clone", "--depth", "1", *(["--branch", ref] if ref else []),
+                 f"https://github.com/{repo}.git", str(repo_dir)],
                 capture_output=True, text=True,
             )
             if result.returncode != 0:
