@@ -10,6 +10,7 @@
 # Third-party skills — two forms:
 #   repo: owner/name   → cloned to ~/.local/share/skill-genie-remotes/, pulled on sync
 #   local: /abs/path   → use an existing checkout directly (no clone, no duplicate)
+#   ref: branch-or-tag → optional, for repo entries; clone that ref instead of the default branch
 remote:
   - repo: mattpocock/skills
     path: skills
@@ -108,6 +109,14 @@ remote:
       - social-listening-brief
       - transcript-intelligence
       - trend-discovery
+
+  # kajisho5/ffmpeg-skill (MIT): local FFmpeg video/audio editing. On main the
+  # skill sits at the repo root among dev files; the `plugin` branch ships a
+  # clean `ffmpeg-skill/` dir, so pin that ref.
+  - repo: kajisho5/ffmpeg-skill
+    ref: plugin
+    pick:
+      - ffmpeg-skill
 
 # Private repos go in your own skills.yaml, never here. A private entry looks
 # the same as a public one; the clone uses your `gh` git credentials.
