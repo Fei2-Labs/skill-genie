@@ -1,6 +1,6 @@
 # 微信公众号敏感词库
 
-> 最后更新：2026-10-03
+> 最后更新：2026-12-03
 > 来源：实际发布踩坑 + 社区汇总 + 微信官方规范
 
 ## 使用说明
@@ -92,6 +92,11 @@ account sharing → multi-user access | 🟡 | [ALWAYS]
 拉人头 → 邀请用户 | 🔴 | [ALWAYS] 传销典型特征 {src=https://finance.sina.cn/tech/2026-09-22/detail-inistmez1872269.d.html; date=2026-10-03; jev=0.892; run=monthly-2026-10}
 AI魔改 → AI改编 | 🟡 | [CONTEXT] 经典作品/历史人物颠覆性改编被专项治理 {src=https://news.qq.com/rain/a/20260904A0DGB300; date=2026-10-03; jev=0.867; run=monthly-2026-10}
 体育荐彩 → 体育分析 | 🟡 | [CONTEXT] 需企业主体及资质，个人号发布高风险 {src=https://www.sohu.com/a/1077382147_121123774; date=2026-10-03; jev=0.855; run=monthly-2026-10}
+虚拟定位 → 位置设置 | 🟡 | [CONTEXT] 外挂类违规行为，开发测试语境可能安全 {src=https://m.gmw.cn/2026-11/19/content_1304587462.htm; date=2026-12-03; jev=0.995; run=monthly-2026-12}
+自动拉群 → 建群 | 🟡 | [ALWAYS] 外挂类违规行为 {src=https://m.gmw.cn/2026-11/19/content_1304587462.htm; date=2026-12-03; jev=0.992; run=monthly-2026-12}
+僵尸账号 → 低活跃账号 | 🟡 | [ALWAYS] 买卖僵尸账号被严禁 {src=https://www.21jingji.com/article/20261121/herald/689f62fff5bfa74cd9f015aff85419e9.html; date=2026-12-03; jev=0.953; run=monthly-2026-12}
+AI换脸 → AI合成 | 🟡 | [CONTEXT] 冒充名人带货被专项治理，技术科普语境可能安全 {src=https://finance.sina.com.cn/tech/discovery/2026-11-21/doc-inizmfeu7065022.shtml; date=2026-12-03; jev=0.940; run=monthly-2026-12}
+买卖群 → 群组运营 | 🟡 | [ALWAYS] 微信安全中心月度公告重点治理（出售群成员资源或群本身） {src=https://m.gmw.cn/2026-11/19/content_1304587462.htm; date=2026-12-03; jev=0.908; run=monthly-2026-12}
 ```
 
 ## 5. 引流/商业化类 🟡
@@ -106,6 +111,9 @@ AI魔改 → AI改编 | 🟡 | [CONTEXT] 经典作品/历史人物颠覆性改�
 免费领 → （视语境） | 🟡 | [CONTEXT] 可能触发诱导分享
 扫码付款 → （视语境） | 🟡 | [CONTEXT]
 低投入高回报 → （删除收益承诺） | 🟡 | [ALWAYS] 传销/投资诱导话术 {src=https://finance.sina.cn/tech/2026-09-22/detail-inistmez1872269.d.html; date=2026-10-03; jev=0.903; run=monthly-2026-10}
+秒批放款 → （删除贷款承诺） | 🔴 | [ALWAYS] 骚扰性金融广告 {src=https://m.gmw.cn/2026-11/19/content_1304587462.htm; date=2026-12-03; jev=0.987; run=monthly-2026-12}
+无门槛贷款 → （删除贷款承诺） | 🔴 | [ALWAYS] 骚扰性金融广告 {src=https://m.gmw.cn/2026-11/19/content_1304587462.htm; date=2026-12-03; jev=0.980; run=monthly-2026-12}
+卖惨带货 → （删除或重写） | 🟡 | [ALWAYS] 虚假人设营销被专项治理 {src=https://finance.sina.com.cn/tech/discovery/2026-11-21/doc-inizmfeu7065022.shtml; date=2026-12-03; jev=0.790; run=monthly-2026-12}
 ```
 
 ## 6. 平台/品牌敏感类 ⚠️
@@ -115,6 +123,7 @@ AI魔改 → AI改编 | 🟡 | [CONTEXT] 经典作品/历史人物颠覆性改�
 腾讯 → （通常安全） | ⚠️ | [CONTEXT] 负面评价时注意
 抖音 → （通常安全） | ⚠️ | [CONTEXT] 引流到竞品时敏感
 小红书 → （通常安全） | ⚠️ | [CONTEXT] 引流到竞品时敏感
+办事大厅 → 服务指南 | ⚠️ | [CONTEXT] 易被误认为官方服务通道，账号名称语境高风险 {src=https://www.21jingji.com/article/20261121/herald/689f62fff5bfa74cd9f015aff85419e9.html; date=2026-12-03; jev=0.920; run=monthly-2026-12}
 ```
 
 ## 7. 医疗/健康类 🔴
@@ -139,6 +148,7 @@ AI魔改 → AI改编 | 🟡 | [CONTEXT] 经典作品/历史人物颠覆性改�
 ---
 
 ## 更新日志
+- 2026-12-03：新增 9 条（run monthly-2026-12），来源与 Jev 评估见各条目元数据
 - 2026-10-03：新增 4 条（run monthly-2026-10），来源与 Jev 评估见各条目元数据
 
 - 2026-04-04：初始版本，基于实际公众号发布违规经验整理
