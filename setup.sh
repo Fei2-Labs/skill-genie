@@ -3,13 +3,31 @@ set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "$0")" && pwd)"
 RULES_DIR="$DOTFILES_DIR/rules"
-SKILLS_DEST="$HOME/.agents/skills"
+
+# ── WSL detection ─────────────────────────────────────────────────────────────
+# When running under WSL, the native Windows IDE (Kiro, VS Code) reads config
+# from the Windows home, not the WSL Linux home.  Resolve the Windows user
+# profile so target paths land where the IDE can find them.
+TARGET_HOME="$HOME"
+if [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+  WIN_PROFILE="$(cmd.exe /C "echo %USERPROFILE%" 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$WIN_PROFILE" ]] && command -v wslpath &>/dev/null; then
+    WSL_HOME="$(wslpath "$WIN_PROFILE")"
+    if [[ -d "$WSL_HOME" ]]; then
+      TARGET_HOME="$WSL_HOME"
+      COPY_MODE=true  # symlinks across WSL/Windows do not work reliably
+      echo "ℹ WSL detected — targeting Windows home: $TARGET_HOME (copy mode)"
+    fi
+  fi
+fi
+
+SKILLS_DEST="$TARGET_HOME/.agents/skills"
 AGENTS_SRC="$DOTFILES_DIR/agents"
-AGENTS_DEST="$HOME/.agents/agents"
-KIRO_DIR="$HOME/.kiro/steering"
-CLAUDE_FILE="$HOME/.claude/CLAUDE.md"
-CODEX_FILE="$HOME/.codex/AGENTS.md"
-COPILOT_FILE="$HOME/.copilot/copilot-instructions.md"
+AGENTS_DEST="$TARGET_HOME/.agents/agents"
+KIRO_DIR="$TARGET_HOME/.kiro/steering"
+CLAUDE_FILE="$TARGET_HOME/.claude/CLAUDE.md"
+CODEX_FILE="$TARGET_HOME/.codex/AGENTS.md"
+COPILOT_FILE="$TARGET_HOME/.copilot/copilot-instructions.md"
 SKILLGENIE_BIN_PATH=""
 
 FULL=false
@@ -58,12 +76,12 @@ BACKUP_DIR="$HOME/.skill-genie-backup"
 if [[ ! -d "$BACKUP_DIR" ]]; then
   echo "→ Backing up existing configs to $BACKUP_DIR..."
   mkdir -p "$BACKUP_DIR"
-  [[ -d "$HOME/.kiro/steering" ]] && cp -R "$HOME/.kiro/steering" "$BACKUP_DIR/kiro-steering" 2>/dev/null
-  [[ -f "$HOME/.claude/CLAUDE.md" ]] && cp "$HOME/.claude/CLAUDE.md" "$BACKUP_DIR/CLAUDE.md" 2>/dev/null
-  [[ -d "$HOME/.claude/skills" ]] && cp -R "$HOME/.claude/skills" "$BACKUP_DIR/claude-skills" 2>/dev/null
-  [[ -f "$HOME/.config/codex/instructions.md" ]] && cp "$HOME/.config/codex/instructions.md" "$BACKUP_DIR/codex-instructions.md" 2>/dev/null
-  [[ -d "$HOME/.codex/skills" ]] && cp -R "$HOME/.codex/skills" "$BACKUP_DIR/codex-skills" 2>/dev/null
-  [[ -d "$HOME/.agents/skills" ]] && cp -R "$HOME/.agents/skills" "$BACKUP_DIR/agents-skills" 2>/dev/null
+  [[ -d "$TARGET_HOME/.kiro/steering" ]] && cp -R "$TARGET_HOME/.kiro/steering" "$BACKUP_DIR/kiro-steering" 2>/dev/null
+  [[ -f "$TARGET_HOME/.claude/CLAUDE.md" ]] && cp "$TARGET_HOME/.claude/CLAUDE.md" "$BACKUP_DIR/CLAUDE.md" 2>/dev/null
+  [[ -d "$TARGET_HOME/.claude/skills" ]] && cp -R "$TARGET_HOME/.claude/skills" "$BACKUP_DIR/claude-skills" 2>/dev/null
+  [[ -f "$TARGET_HOME/.config/codex/instructions.md" ]] && cp "$TARGET_HOME/.config/codex/instructions.md" "$BACKUP_DIR/codex-instructions.md" 2>/dev/null
+  [[ -d "$TARGET_HOME/.codex/skills" ]] && cp -R "$TARGET_HOME/.codex/skills" "$BACKUP_DIR/codex-skills" 2>/dev/null
+  [[ -d "$TARGET_HOME/.agents/skills" ]] && cp -R "$TARGET_HOME/.agents/skills" "$BACKUP_DIR/agents-skills" 2>/dev/null
   echo "  ✓ Backup saved (restore with: cp -R $BACKUP_DIR/* ~/)"
 fi
 
@@ -172,7 +190,7 @@ fi
 if ! $SKILLS_ONLY && ! $AGENTS_ONLY; then
 
 # Install topic files to fixed location for all agents to read on demand
-RULES_GLOBAL="$HOME/.agents/rules"
+RULES_GLOBAL="$TARGET_HOME/.agents/rules"
 mkdir -p "$RULES_GLOBAL"
 for f in "$RULES_DIR"/*.md; do
   [[ "$(basename "$f")" == "README.md" ]] && continue
@@ -197,7 +215,7 @@ if command -v kiro &>/dev/null || [[ -d "$KIRO_DIR" ]]; then
 fi
 
 # ── 2. Claude Code: symlink router rules ──────────────────────────────────────
-if command -v claude &>/dev/null || [[ -d "$HOME/.claude" ]]; then
+if command -v claude &>/dev/null || [[ -d "$TARGET_HOME/.claude" ]]; then
   echo "→ Setting up Claude Code rules..."
   mkdir -p "$(dirname "$CLAUDE_FILE")"
   ln -sf "$RULES_DIR/router.md" "$CLAUDE_FILE"
@@ -205,7 +223,7 @@ if command -v claude &>/dev/null || [[ -d "$HOME/.claude" ]]; then
 fi
 
 # ── 3. Codex: symlink router rules ───────────────────────────────────────────
-if command -v codex &>/dev/null || [[ -d "$HOME/.codex" ]]; then
+if command -v codex &>/dev/null || [[ -d "$TARGET_HOME/.codex" ]]; then
   echo "→ Setting up Codex rules..."
   mkdir -p "$(dirname "$CODEX_FILE")"
   ln -sf "$RULES_DIR/router.md" "$CODEX_FILE"
@@ -213,7 +231,7 @@ if command -v codex &>/dev/null || [[ -d "$HOME/.codex" ]]; then
 fi
 
 # ── 4. GitHub Copilot: symlink router rules ──────────────────────────────────
-if command -v copilot &>/dev/null || [[ -d "$HOME/.copilot" ]]; then
+if command -v copilot &>/dev/null || [[ -d "$TARGET_HOME/.copilot" ]]; then
   echo "→ Setting up GitHub Copilot rules..."
   mkdir -p "$(dirname "$COPILOT_FILE")"
   ln -sf "$RULES_DIR/router.md" "$COPILOT_FILE"
@@ -323,33 +341,33 @@ link_to_native() {
   linked_agents="$linked_agents $agent_name"
 }
 
-command -v codex &>/dev/null && link_to_native "$HOME/.codex/skills" "codex" || true
-command -v claude &>/dev/null && link_to_native "$HOME/.claude/skills" "claude" || true
-if command -v kiro &>/dev/null || [[ -d "$HOME/.kiro" ]]; then
-  link_to_native "$HOME/.kiro/skills" "kiro"
+command -v codex &>/dev/null && link_to_native "$TARGET_HOME/.codex/skills" "codex" || true
+command -v claude &>/dev/null && link_to_native "$TARGET_HOME/.claude/skills" "claude" || true
+if command -v kiro &>/dev/null || [[ -d "$TARGET_HOME/.kiro" ]]; then
+  link_to_native "$TARGET_HOME/.kiro/skills" "kiro"
 fi
-if [[ -d "$HOME/.kiro/crew" ]]; then
-  link_to_native "$HOME/.kiro/crew/skills" "kirocrew"
+if [[ -d "$TARGET_HOME/.kiro/crew" ]]; then
+  link_to_native "$TARGET_HOME/.kiro/crew/skills" "kirocrew"
 fi
-if command -v openclaw &>/dev/null || [[ -d "$HOME/.openclaw" ]]; then
-  link_to_native "$HOME/.openclaw/skills" "openclaw"
+if command -v openclaw &>/dev/null || [[ -d "$TARGET_HOME/.openclaw" ]]; then
+  link_to_native "$TARGET_HOME/.openclaw/skills" "openclaw"
 fi
-if command -v hermes &>/dev/null || [[ -d "$HOME/.hermes" ]]; then
-  link_to_native "$HOME/.hermes/skills" "hermes"
+if command -v hermes &>/dev/null || [[ -d "$TARGET_HOME/.hermes" ]]; then
+  link_to_native "$TARGET_HOME/.hermes/skills" "hermes"
 fi
-if command -v opencode &>/dev/null || [[ -d "$HOME/.config/opencode" ]]; then
-  link_to_native "$HOME/.config/opencode/skills" "opencode"
+if command -v opencode &>/dev/null || [[ -d "$TARGET_HOME/.config/opencode" ]]; then
+  link_to_native "$TARGET_HOME/.config/opencode/skills" "opencode"
 fi
 # Devin (CLI + Desktop); both read ~/.config/devin/skills
-if command -v devin &>/dev/null || [[ -d "$HOME/.config/devin" ]] || [[ -d "$HOME/.devin" ]] || [[ -d "$HOME/.devin-next" ]]; then
-  link_to_native "$HOME/.config/devin/skills" "devin"
+if command -v devin &>/dev/null || [[ -d "$TARGET_HOME/.config/devin" ]] || [[ -d "$TARGET_HOME/.devin" ]] || [[ -d "$TARGET_HOME/.devin-next" ]]; then
+  link_to_native "$TARGET_HOME/.config/devin/skills" "devin"
 fi
-command -v antigravity &>/dev/null && link_to_native "$HOME/.gemini/antigravity/skills" "antigravity" || true
-command -v cursor &>/dev/null && link_to_native "$HOME/.cursor/skills" "cursor" || true
-command -v gh &>/dev/null && [[ -d "$HOME/.github" ]] && link_to_native "$HOME/.github/skills" "copilot" || true
+command -v antigravity &>/dev/null && link_to_native "$TARGET_HOME/.gemini/antigravity/skills" "antigravity" || true
+command -v cursor &>/dev/null && link_to_native "$TARGET_HOME/.cursor/skills" "cursor" || true
+command -v gh &>/dev/null && [[ -d "$TARGET_HOME/.github" ]] && link_to_native "$TARGET_HOME/.github/skills" "copilot" || true
 # GitHub Copilot CLI + Copilot app (both load personal Agent Skills from ~/.copilot/skills)
-if command -v copilot &>/dev/null || [[ -d "$HOME/.copilot" ]]; then
-  link_to_native "$HOME/.copilot/skills" "copilot-cli"
+if command -v copilot &>/dev/null || [[ -d "$TARGET_HOME/.copilot" ]]; then
+  link_to_native "$TARGET_HOME/.copilot/skills" "copilot-cli"
 fi
 
 if [[ -z "$linked_agents" ]]; then
@@ -437,11 +455,11 @@ link_agent_to_kirocrew() {
 for agent_file in "$AGENTS_DEST"/*.md; do
   [[ -f "$agent_file" ]] || continue
   agent_name="$(basename "$agent_file" .md)"
-  command -v claude &>/dev/null || [[ -d "$HOME/.claude" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$HOME/.claude/agents" "$agent_name"
-  command -v codex &>/dev/null || [[ -d "$HOME/.codex" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$HOME/.codex/agents" "$agent_name"
-  command -v kiro &>/dev/null || [[ -d "$HOME/.kiro" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$HOME/.kiro/agents" "$agent_name"
-  [[ -d "$HOME/.kiro/crew" ]] && head -1 "$agent_file" | grep -q '^---$' && link_agent_to_kirocrew "$HOME/.kiro/agents" "$agent_name"
-  command -v copilot &>/dev/null || [[ -d "$HOME/.copilot" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$HOME/.copilot/agents" "$agent_name"
+  command -v claude &>/dev/null || [[ -d "$TARGET_HOME/.claude" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$TARGET_HOME/.claude/agents" "$agent_name"
+  command -v codex &>/dev/null || [[ -d "$TARGET_HOME/.codex" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$TARGET_HOME/.codex/agents" "$agent_name"
+  command -v kiro &>/dev/null || [[ -d "$TARGET_HOME/.kiro" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$TARGET_HOME/.kiro/agents" "$agent_name"
+  [[ -d "$TARGET_HOME/.kiro/crew" ]] && head -1 "$agent_file" | grep -q '^---$' && link_agent_to_kirocrew "$TARGET_HOME/.kiro/agents" "$agent_name"
+  command -v copilot &>/dev/null || [[ -d "$TARGET_HOME/.copilot" ]] && [[ "$agent_name" == "dev-inbox-planner" ]] && link_agent_to_native "$TARGET_HOME/.copilot/agents" "$agent_name"
 done
 
 if [[ -z "$linked_agent_targets" ]]; then
