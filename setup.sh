@@ -110,6 +110,26 @@ install_file() {
   ln -sfn "$src" "$dest"
 }
 
+# Point one agent's global rules file at router.md. A real file already there is the
+# user's own, so it is kept in BACKUP_DIR first.
+link_rules() {
+  local dest="$1" label="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [[ -f "$dest" && ! -L "$dest" ]] && ! cmp -s "$RULES_DIR/router.md" "$dest"; then
+    local backup="$BACKUP_DIR/$label-$(basename "$dest").$(date +%Y%m%d%H%M%S)"
+    mkdir -p "$BACKUP_DIR"
+    cp "$dest" "$backup"
+    echo "  ⚠ $label: existing rules backed up to $backup"
+  fi
+  if $COPY_MODE; then
+    rm -f "$dest"
+    cp "$RULES_DIR/router.md" "$dest"
+  else
+    install_file "$RULES_DIR/router.md" "$dest"
+  fi
+  echo "  ✓ $label: $dest"
+}
+
 list_available_agents() {
   local agent_file agent_name
   for agent_file in "$AGENTS_SRC"/*.md; do
@@ -200,8 +220,10 @@ done
 if command -v kiro &>/dev/null || [[ -d "$KIRO_DIR" ]]; then
   echo "→ Setting up Kiro rules..."
   mkdir -p "$KIRO_DIR"
-  # Backup and remove non-symlink files (user's old manual configs)
-  for f in "$KIRO_DIR"/*.md; do
+  # Backup and remove real files a rule below replaces. The user's other steering
+  # files stay where they are.
+  for rule in "$RULES_DIR"/*.md; do
+    f="$KIRO_DIR/$(basename "$rule")"
     [[ -e "$f" ]] || continue
     [[ -L "$f" ]] && continue
     echo "  ⚠ Found existing file: $(basename "$f") — backing up to $BACKUP_DIR/"
@@ -237,6 +259,26 @@ if command -v copilot &>/dev/null || [[ -d "$TARGET_HOME/.copilot" ]]; then
   ln -sf "$RULES_DIR/router.md" "$COPILOT_FILE"
   echo "  ✓ GitHub Copilot: $COPILOT_FILE"
 fi
+
+# ── 5. Devin, OpenCode, Gemini: symlink router rules ─────────────────────────
+echo "→ Setting up rules for other detected agents..."
+# Devin (formerly Windsurf), CLI + Desktop
+if command -v devin &>/dev/null || [[ -d "$TARGET_HOME/.config/devin" ]] || [[ -d "$TARGET_HOME/.devin" ]] || [[ -d "$TARGET_HOME/.devin-next" ]]; then
+  link_rules "$TARGET_HOME/.config/devin/AGENTS.md" "devin"
+  if [[ -e "$TARGET_HOME/.windsurf/global_rules.md" ]]; then
+    echo "  ⚠ devin: it still imports ~/.windsurf/global_rules.md beside these rules; remove that file if it is outdated"
+  fi
+fi
+if command -v opencode &>/dev/null || [[ -d "$TARGET_HOME/.config/opencode" ]]; then
+  link_rules "$TARGET_HOME/.config/opencode/AGENTS.md" "opencode"
+fi
+if command -v gemini &>/dev/null || command -v antigravity &>/dev/null || [[ -d "$TARGET_HOME/.gemini" ]]; then
+  link_rules "$TARGET_HOME/.gemini/GEMINI.md" "gemini"
+fi
+# Orca starts Codex with a CODEX_HOME of its own per account, which does not read ~/.codex
+for codex_home in "$TARGET_HOME"/.orca/codex-accounts/*/home "$TARGET_HOME/.orca/codex-runtime-home/home"; do
+  [[ -d "$codex_home" ]] && link_rules "$codex_home/AGENTS.md" "orca-codex"
+done
 
 fi # end !SKILLS_ONLY
 
