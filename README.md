@@ -116,7 +116,7 @@ skillgenie read init-rules
 
 ## Agent Compatibility
 
-Rules and skills are only installed for agents detected on your machine. Rules are symlinked — edit once, all agents see the change immediately.
+Rules and skills are only installed for agents detected on your machine. Rules are symlinked — edit once, all agents see the change immediately. For Devin, OpenCode, Gemini and Orca's Codex, a rules file you already have is copied to `~/.skill-genie-backup/` before it is replaced.
 
 | Agent | Detection | Rules | Skills |
 |-------|-----------|-------|--------|
@@ -124,12 +124,13 @@ Rules and skills are only installed for agents detected on your machine. Rules a
 | Kiro Crew | `~/.kiro/crew/` exists | — | `~/.kiro/crew/skills/` |
 | OpenClaw | `openclaw` in PATH or `~/.openclaw/` exists | Reads linked/global rules on demand | `~/.openclaw/skills/` + `~/.agents/skills/` |
 | Hermes | `hermes` in PATH or `~/.hermes/` exists | Reads linked/global rules on demand | `~/.hermes/skills/` + `~/.agents/skills/` |
-| OpenCode | `opencode` in PATH or `~/.config/opencode/` exists | Reads project/global rules on demand | `~/.config/opencode/skills/` + `~/.agents/skills/` |
-| Devin (CLI + Desktop) | `devin` in PATH, or `~/.config/devin/`, `~/.devin/`, `~/.devin-next/` exists | Reads project/global rules on demand | `~/.config/devin/skills/` + `~/.agents/skills/` |
+| OpenCode | `opencode` in PATH or `~/.config/opencode/` exists | `~/.config/opencode/AGENTS.md` → `router.md` | `~/.config/opencode/skills/` + `~/.agents/skills/` |
+| Devin, formerly Windsurf (CLI + Desktop) | `devin` in PATH, or `~/.config/devin/`, `~/.devin/`, `~/.devin-next/` exists | `~/.config/devin/AGENTS.md` → `router.md` | `~/.config/devin/skills/` + `~/.agents/skills/` |
 | Claude Code | `claude` in PATH or `~/.claude/` exists | `~/.claude/CLAUDE.md` → `router.md` | `~/.claude/skills/` |
 | Codex | `codex` in PATH or `~/.codex/` exists | `~/.codex/AGENTS.md` → `router.md` | `~/.codex/skills/` |
-| Gemini Antigravity | `antigravity` in PATH | — | `~/.gemini/antigravity/skills/` |
-| Cursor | `cursor` in PATH | — | `~/.cursor/skills/` |
+| Codex started by Orca | `~/.orca/codex-accounts/*/home/` exists | `AGENTS.md` there → `router.md` | — |
+| Gemini, Antigravity | `gemini` or `antigravity` in PATH, or `~/.gemini/` exists (skills: `antigravity` only) | `~/.gemini/GEMINI.md` → `router.md` | `~/.gemini/antigravity/skills/` |
+| Cursor | `cursor` in PATH | — (the CLI reads only a project's rules) | `~/.cursor/skills/` |
 | GitHub Copilot | `gh` in PATH + `~/.github/` exists | — | `~/.github/skills/` |
 | GitHub Copilot CLI/app | `copilot` in PATH or `~/.copilot/` exists | `~/.copilot/copilot-instructions.md` / `AGENTS.md` | `~/.copilot/skills/` + `~/.agents/skills/` |
 
