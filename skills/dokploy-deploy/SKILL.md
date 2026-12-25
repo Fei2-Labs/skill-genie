@@ -22,7 +22,7 @@ Many hardened Dokploy hosts lock the public panel hostname (e.g. `dokploy.exampl
 - `/api/deploy/*` (GitHub and CI deploy webhooks), and
 - `/api/*` requests that carry an `x-api-key` header.
 
-Everything else on the public hostname, including `/login` and the dashboard, returns **403**. That 403 is intentional, not an outage. **Do not remove or edit the lock to get in.** Use the API key path below. The web panel itself opens only over the private network (e.g. Tailscale): `http://<host-private-name>:3000`. The host's own docs record its exact address, lock file and rollback.
+Everything else on the public hostname, including `/login` and the dashboard, returns **403**. That 403 is intentional, not an outage. **Do not remove or edit the lock to get in.** Use the API key path below. The web panel itself opens only over the private network (e.g. Tailscale): `http://<tailnet-host>:3000`. For the real address, see the host docs.
 
 ## Prerequisites
 
