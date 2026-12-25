@@ -1,13 +1,13 @@
 ---
 name: "dokploy-deploy"
-description: "Deploy or rebuild applications on a Dokploy instance via the tRPC API. Handles authentication, finding the target service, triggering deploy/rebuild, and verifying the deployment."
+description: "Deploy or rebuild applications on a Dokploy instance through its API with an x-api-key header. Handles the API key, finding the target service, triggering deploy/rebuild, and verifying the deployment. The web panel is private-network only; agents never type panel passwords."
 license: "MIT"
-metadata: {"version":"1.0.0","category":"deployment","license":"MIT","tags":["dokploy","deployment","trpc","docker"],"hermes":{"tags":["dokploy","deployment","trpc","docker"]}}
+metadata: {"version":"2.0.0","category":"deployment","license":"MIT","tags":["dokploy","deployment","api","docker"],"hermes":{"tags":["dokploy","deployment","api","docker"]}}
 ---
 
 # Dokploy Deploy
 
-Deploy or rebuild an application on a Dokploy instance without touching the Dokploy web UI.
+Deploy or rebuild an application on a Dokploy instance through the Dokploy API, without the web UI.
 
 ## When to use
 
@@ -15,108 +15,76 @@ Deploy or rebuild an application on a Dokploy instance without touching the Dokp
 - Code has been pushed but Dokploy didn't auto-deploy (webhook misconfigured, CI secret missing, etc.)
 - Need to verify a deployment completed and the live site reflects the latest code
 
+## How the panel is exposed (read first)
+
+Many hardened Dokploy hosts lock the public panel hostname (e.g. `dokploy.example.com`) with a reverse-proxy rule. On such a host the public hostname only lets through:
+
+- `/api/deploy/*` (GitHub and CI deploy webhooks), and
+- `/api/*` requests that carry an `x-api-key` header.
+
+Everything else on the public hostname, including `/login` and the dashboard, returns **403**. That 403 is intentional, not an outage. **Do not remove or edit the lock to get in.** Use the API key path below. The web panel itself opens only over the private network (e.g. Tailscale): `http://<host-private-name>:3000`. The host's own docs record its exact address, lock file and rollback.
+
 ## Prerequisites
 
-1. **Dokploy URL** — the panel hostname (e.g. `dokploy.example.com`)
-2. **Credentials** — stored in `rbw` under a key like `<project>-dokploy`. The entry contains:
-   - `username`: email for login
-   - `password`: login password
-   - `uri`: the Dokploy panel URL
-3. **Application ID** — the Dokploy service ID (e.g. `7FAexyVPdsg9uJaw9ezBF`). See "Finding the application ID" below.
+1. **Dokploy URL** — the public panel hostname for API calls (e.g. `https://dokploy.example.com`).
+2. **API key** — a Dokploy API key, stored in `rbw` (e.g. a custom field on the `<project>-dokploy` entry; read it with `rbw get --full`). If none exists, ask the owner to create one in the panel (Profile → API/CLI) over the private network and save it to `rbw`. Do not log in to create it yourself.
+3. **Application ID** — the Dokploy service ID (e.g. `7FAexyVPdsg9uJaw9ezBF`). See step 2.
 
 ## Security rules (NEVER skip)
 
-- **Never display the password in chat output.** When reading from `rbw`, pipe directly to a variable or file:
+- **Agents never type the panel username or password.** Signing in to the web panel is the owner's job. If a task truly needs the UI, hand the private-network address to the owner.
+- **Never display the API key.** Write it straight into a mode-600 header file and pass that file to curl. Delete the file when done:
   ```bash
-  DOKPLOY_PASS=$(rbw get <rbw-key> 2>/dev/null)
+  H="$(mktemp)"; chmod 600 "$H"
+  rbw get --full <rbw-key> | sed -n 's/^API key: /x-api-key: /p' > "$H"   # adjust the field name to the entry
+  test -s "$H" && echo "header file ok" || echo "API key field not found"
   ```
-  Do NOT `echo "$DOKPLOY_PASS"` or run `rbw get <rbw-key>` without redirecting output to `/dev/null`.
-  To confirm the password was retrieved, check the variable length:
-  ```bash
-  echo "password length: ${#DOKPLOY_PASS}"
-  ```
-- Never write the password to any tracked file, temp file, or log.
-- The password lives only in the shell session variable for the duration of the login flow.
+  Never echo the key, put it inline in a command, or put it on stdin ahead of a `bash -s` script.
+- Never write the key to a tracked file or a log.
 
-## Authentication flow
+## Deploy flow
 
-Dokploy uses httpOnly cookies for auth. The easiest way is to use the Puppeteer MCP to log in via the browser, then use `fetch()` from within that browser context to call the tRPC API (cookies are sent automatically with `credentials: 'include'`).
+All calls go to `https://<dokploy-url>/api/<router>.<procedure>` with `-H @"$H"`.
 
-### Step 1: Log in via Puppeteer
+### Step 1: Check the key works
 
-```
-puppeteer_navigate → https://<dokploy-url>/
-puppeteer_fill   → input[name='email'], <email>
-puppeteer_fill   → input[name='password'], <password>
-puppeteer_click  → button[type='submit']
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -H @"$H" https://<dokploy-url>/api/project.all
 ```
 
-Verify login by checking the URL changed to `/dashboard/...`:
-```js
-// puppeteer_evaluate
-(() => window.location.href.includes('dashboard'))()
-```
+`200` = key valid. `401` = key wrong or revoked (ask the owner for a new one). `403` with no body = the header did not reach the proxy (check the header file).
 
 ### Step 2: Find the application ID (if not known)
 
-Navigate to the projects page and read the service links:
-
-```
-puppeteer_navigate → https://<dokploy-url>/dashboard/projects
-```
-
-```js
-// puppeteer_evaluate — extract service links
-(() => {
-  const links = document.querySelectorAll('a');
-  const result = [];
-  links.forEach(a => {
-    const text = a.textContent.trim();
-    const href = a.getAttribute('href') || '';
-    if (href.includes('/services/application/')) {
-      const match = href.match(/\/application\/([A-Za-z0-9_-]+)/);
-      result.push({ name: text.slice(0, 60), appId: match ? match[1] : '' });
-    }
-  });
-  return JSON.stringify(result, null, 2);
-})()
+```bash
+curl -s -H @"$H" https://<dokploy-url>/api/project.all \
+  | jq -r '.[] | .name as $p | .environments[]? | (.applications[]? | "\($p)\tapp\t\(.name)\t\(.applicationId)"), (.compose[]? | "\($p)\tcompose\t\(.name)\t\(.composeId)")'
 ```
 
-Pick the service that matches the target app name (e.g. "landing", "match", "club").
+Older Dokploy versions put `applications` and `compose` directly on the project; drop the `.environments[]?` step if the output is empty.
 
-### Step 3: Trigger deploy via tRPC
+### Step 3: Trigger deploy
 
-From within the Puppeteer browser context (already authenticated):
-
-```js
-// puppeteer_evaluate
-(async () => {
-  const r = await fetch('/api/trpc/application.deploy?batch=1', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      '0': { json: { applicationId: '<APP_ID>' } }
-    })
-  });
-  const data = await r.json();
-  return JSON.stringify({ status: r.status, data: JSON.stringify(data).slice(0, 500) }, null, 2);
-})()
+```bash
+curl -s -w '\n%{http_code}\n' -X POST -H @"$H" -H 'Content-Type: application/json' \
+  -d '{"applicationId":"<APP_ID>"}' https://<dokploy-url>/api/application.deploy
 ```
 
-For **rebuild** instead of deploy, use `application.rebuild`:
-```js
-fetch('/api/trpc/application.rebuild?batch=1', { ... same body ... })
-```
+- Rebuild instead of deploy: `application.redeploy`.
+- Compose service: `compose.deploy` with `{"composeId":"<COMPOSE_ID>"}`.
 
-A `200` status with `result.data.json: null` means the deploy was triggered successfully.
+A `200` means the deploy was queued.
 
 ### Step 4: Wait for build and verify
 
-Docker builds typically take 30-120 seconds. Wait, then verify the live site:
+```bash
+curl -s -H @"$H" "https://<dokploy-url>/api/deployment.all?applicationId=<APP_ID>" \
+  | jq -r '.[0] | "\(.status)\t\(.createdAt)\t\(.title)"'
+```
+
+Wait for `done` (or `error`), then check the live site:
 
 ```bash
-sleep 60
 curl -s https://<target-url>/ | grep -o '<expected-pattern>' | sort | uniq -c
 ```
 
@@ -125,33 +93,27 @@ Example: verify a URL changed from `admin.example.com` to `club.example.com`:
 curl -s https://example.com/ | grep -o 'admin.example\|club.example' | sort | uniq -c
 ```
 
+Finally: `rm -f "$H"`.
+
 ## Alternative: checking service configuration
 
-To inspect the service's Git source, Dockerfile path, and env vars without deploying:
-
-```
-puppeteer_navigate → https://<dokploy-url>/dashboard/project/<projectId>/environment/<envId>/services/application/<appId>
-puppeteer_evaluate → read input values (buildPath, dockerfile, dockerContextPath, etc.)
+```bash
+curl -s -H @"$H" "https://<dokploy-url>/api/application.one?applicationId=<APP_ID>" \
+  | jq '{buildType, buildPath, dockerfile, dockerContextPath, branch, autoDeploy, sourceType}'
 ```
 
 Key fields to verify:
 - `buildPath` — should be `/` (repo root)
 - `dockerfile` — path to Dockerfile (e.g. `apps/landing/Dockerfile`)
 - `dockerContextPath` — should be `.` (repo root)
-- Trigger Type — `On Push` for auto-deploy
-- Branch — `main`
+- `autoDeploy` — `true` for deploy on push
+- `branch` — `main`
+
+Do not print the `env` field: it holds secrets.
 
 ## Troubleshooting
 
-- **404 on tRPC call**: The API path may differ between Dokploy versions. Intercept `window.fetch` to discover the correct path:
-  ```js
-  // puppeteer_evaluate — install interceptor before clicking UI buttons
-  const origFetch = window.fetch;
-  window._apiCalls = [];
-  window.fetch = function(...args) { window._apiCalls.push(args[0]); return origFetch.apply(this, args); };
-  ```
-  Then click the Deploy/Rebuild button in the UI and read `window._apiCalls`.
-
-- **Deploy triggered but site unchanged**: Check if the build failed — go to the Logs tab in the Dokploy UI, or check if env vars are correct (especially `NUXT_PUBLIC_*` vars that control URLs).
-
-- **Auto-deploy not working**: Dokploy's "On Push" trigger requires a GitHub webhook configured in the Dokploy service settings. If only CI `DOKPLOY_*_WEBHOOK_URL` secrets exist, those are a separate path. Check which mechanism the other working services use.
+- **403 on the public hostname**: expected for anything except `/api/deploy/*` and `/api/*` with `x-api-key`. Use the API key. Never remove the proxy lock.
+- **404 on an API call**: the procedure name may differ between Dokploy versions. Read `https://<dokploy-url>/api/settings.getOpenApiDocument` with the key, or the Dokploy API docs for your version.
+- **Deploy triggered but site unchanged**: check the deployment status in step 4 (`error` = build failed), then the env vars (especially `NUXT_PUBLIC_*` vars that control URLs). For build logs, ask the owner to open the panel over the private network.
+- **Auto-deploy not working**: Dokploy's "On Push" trigger needs the GitHub App webhook or a `/api/deploy/<token>` webhook. If only CI `DOKPLOY_*_WEBHOOK_URL` secrets exist, those are a separate path. Check which mechanism the other working services use.
