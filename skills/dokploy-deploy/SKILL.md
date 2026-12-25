@@ -17,7 +17,7 @@ Deploy or rebuild an application on a Dokploy instance without touching the Dokp
 
 ## Prerequisites
 
-1. **Dokploy URL** — the panel hostname (e.g. `dokploy.shuttleup.se`)
+1. **Dokploy URL** — the panel hostname (e.g. `dokploy.example.com`)
 2. **Credentials** — stored in `rbw` under a key like `<project>-dokploy`. The entry contains:
    - `username`: email for login
    - `password`: login password
@@ -120,9 +120,9 @@ sleep 60
 curl -s https://<target-url>/ | grep -o '<expected-pattern>' | sort | uniq -c
 ```
 
-Example: verify a URL changed from `admin.shuttleup.se` to `club.shuttleup.se`:
+Example: verify a URL changed from `admin.example.com` to `club.example.com`:
 ```bash
-curl -s https://shuttleup.se/ | grep -o 'admin.shuttleup\|club.shuttleup' | sort | uniq -c
+curl -s https://example.com/ | grep -o 'admin.example\|club.example' | sort | uniq -c
 ```
 
 ## Alternative: checking service configuration
