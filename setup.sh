@@ -1,6 +1,46 @@
 #!/bin/bash
 set -euo pipefail
 
+usage() {
+  cat <<'USAGE'
+Usage: ./setup.sh [options]
+
+Without options: install rules and skills for every detected agent (symlinks).
+
+Options:
+  --copy                 Copy files instead of symlinking
+  --rules-only           Only update rules
+  --skills-only          Only update skills
+  --agents [all|LIST]    Also install agents: all, comma-separated names or numbers,
+                         or no value to pick from a list
+  --agents-only          Only update agents
+  --full                 Clear ~/.agents/skills/ and rebuild it (asks first)
+  -h, --help             Show this help and exit
+USAGE
+}
+
+# Check every argument before anything runs, so that help or a typo changes nothing.
+agents_value=false
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) usage; exit 0 ;;
+  esac
+done
+for arg in "$@"; do
+  case "$arg" in
+    --agents) agents_value=true; continue ;;
+    --full|--copy|--rules-only|--skills-only|--agents-only) ;;
+    *)
+      # The one free value: what follows --agents.
+      if ! $agents_value || [[ -z "$arg" || "$arg" == -* ]]; then
+        { echo "setup.sh: unknown argument: '$arg'"; echo; usage; } >&2
+        exit 2
+      fi
+      ;;
+  esac
+  agents_value=false
+done
+
 DOTFILES_DIR="$(cd "$(dirname "$0")" && pwd)"
 RULES_DIR="$DOTFILES_DIR/rules"
 

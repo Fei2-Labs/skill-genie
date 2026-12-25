@@ -63,6 +63,9 @@ This will:
 | `./setup.sh --agents-only` | Only update agents |
 | `./setup.sh --full` | Clean slate + symlink |
 | `./setup.sh --full --copy` | Clean slate + copy |
+| `./setup.sh --help` | Show the options, change nothing |
+
+An unknown argument prints an error with the options and exits with code 2. Nothing is installed.
 
 ## Agent-Specific Setup
 

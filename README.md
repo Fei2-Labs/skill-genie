@@ -44,6 +44,7 @@ That's it. Your agent environment is ready.
 ./setup.sh --agents-only  # Only update agents
 ./setup.sh --full         # Clean slate + symlink
 ./setup.sh --full --copy  # Clean slate + copy
+./setup.sh --help         # Show the options, change nothing
 ```
 
 ## Structure
