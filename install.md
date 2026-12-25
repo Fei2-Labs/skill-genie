@@ -34,6 +34,8 @@ Use this page as documentation only. Before cloning repos, writing config files,
 
 On Windows, run all setup commands inside **Git Bash** (installed with Git for Windows) or **WSL**. PowerShell and CMD are not supported.
 
+Under WSL, `setup.sh` installs into the Windows home (`C:\Users\<you>`) and copies files instead of symlinking, because Windows programs cannot follow symlinks made in WSL. Re-run it after you change rules or skills. If it cannot find the Windows home, it prints a warning and uses the WSL home; run it in Git Bash instead. To run `skillgenie` yourself under WSL, set `SKILLGENIE_HOME` to the Windows home, for example `SKILLGENIE_HOME=/mnt/c/Users/<you> skillgenie sync --copy`.
+
 ## Install
 
 ```bash
@@ -55,7 +57,7 @@ This will:
 | Command | Behavior |
 |---------|----------|
 | `./setup.sh` | Full setup: rules + skills (symlink, default) |
-| `./setup.sh --copy` | Full setup: rules + skills (copy files) |
+| `./setup.sh --copy` | Full setup: rules + skills (copy files; re-run after changes) |
 | `./setup.sh --rules-only` | Only update rules |
 | `./setup.sh --skills-only` | Only update skills |
 | `./setup.sh --agents` | Interactive agent picker |

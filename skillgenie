@@ -47,19 +47,21 @@ from pathlib import Path
 REPO_ROOT     = Path(os.path.realpath(__file__)).parent / "skills"
 MANIFEST_PATH = Path(os.path.realpath(__file__)).parent / "skills.yaml"
 REMOTE_CACHE  = Path.home() / ".local" / "share" / "skill-genie-remotes"
-AGENTS_DIR    = Path.home() / ".agents" / "skills"
-CLAUDE_DIR    = Path.home() / ".claude" / "skills"
-OPENCLAW_DIR  = Path.home() / ".openclaw" / "skills"
-HERMES_DIR    = Path.home() / ".hermes" / "skills"
-KIRO_SKILLS_DIR = Path.home() / ".kiro" / "skills"
-KIROCREW_DIR  = Path.home() / ".kiro" / "crew" / "skills"
-CODEX_DIR     = Path.home() / ".codex" / "skills"
-OPENCODE_DIR  = Path.home() / ".config" / "opencode" / "skills"
-DEVIN_DIR     = Path.home() / ".config" / "devin" / "skills"
-ANTIGRAVITY_DIR = Path.home() / ".gemini" / "antigravity" / "skills"
-CURSOR_DIR    = Path.home() / ".cursor" / "skills"
-COPILOT_DIR   = Path.home() / ".github" / "skills"
-COPILOT_CLI_DIR = Path.home() / ".copilot" / "skills"
+# setup.sh sets SKILLGENIE_HOME under WSL, where the agents read the Windows home.
+TARGET_HOME   = Path(os.environ.get("SKILLGENIE_HOME") or Path.home())
+AGENTS_DIR    = TARGET_HOME / ".agents" / "skills"
+CLAUDE_DIR    = TARGET_HOME / ".claude" / "skills"
+OPENCLAW_DIR  = TARGET_HOME / ".openclaw" / "skills"
+HERMES_DIR    = TARGET_HOME / ".hermes" / "skills"
+KIRO_SKILLS_DIR = TARGET_HOME / ".kiro" / "skills"
+KIROCREW_DIR  = TARGET_HOME / ".kiro" / "crew" / "skills"
+CODEX_DIR     = TARGET_HOME / ".codex" / "skills"
+OPENCODE_DIR  = TARGET_HOME / ".config" / "opencode" / "skills"
+DEVIN_DIR     = TARGET_HOME / ".config" / "devin" / "skills"
+ANTIGRAVITY_DIR = TARGET_HOME / ".gemini" / "antigravity" / "skills"
+CURSOR_DIR    = TARGET_HOME / ".cursor" / "skills"
+COPILOT_DIR   = TARGET_HOME / ".github" / "skills"
+COPILOT_CLI_DIR = TARGET_HOME / ".copilot" / "skills"
 
 SKIP_DIRS = {".git", ".tmp-claude-code-security-review-ref", "__pycache__", "node_modules"}
 
@@ -194,7 +196,7 @@ def detect_targets() -> list[str]:
         "kirocrew": lambda: KIROCREW_DIR.parent.exists(),
         "codex": lambda: shutil.which("codex") or CODEX_DIR.parent.exists(),
         "opencode": lambda: shutil.which("opencode") or OPENCODE_DIR.parent.exists(),
-        "devin": lambda: shutil.which("devin") or DEVIN_DIR.parent.exists() or (Path.home() / ".devin").exists() or (Path.home() / ".devin-next").exists(),
+        "devin": lambda: shutil.which("devin") or DEVIN_DIR.parent.exists() or (TARGET_HOME / ".devin").exists() or (TARGET_HOME / ".devin-next").exists(),
         "antigravity": lambda: shutil.which("antigravity") or ANTIGRAVITY_DIR.parent.exists(),
         "cursor": lambda: shutil.which("cursor") or CURSOR_DIR.parent.exists(),
         "copilot": lambda: shutil.which("gh") and COPILOT_DIR.parent.exists(),
