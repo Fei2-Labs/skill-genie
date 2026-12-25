@@ -18,7 +18,7 @@ Upgrade a Dokploy PaaS instance running in Docker Swarm on a VPS.
 
 ## Required Inputs
 
-- SSH alias for the target host (e.g. `shuttleup`, `otamatone`)
+- SSH alias for the target host (e.g. `my-vps`, `my-vps-2`)
 - Optional: specific target version. Resolve and pin a release tag before updating;
   do not use the mutable `latest` image tag for a production upgrade.
 
