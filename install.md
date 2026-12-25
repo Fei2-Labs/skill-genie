@@ -57,7 +57,7 @@ This will:
 | Command | Behavior |
 |---------|----------|
 | `./setup.sh` | Full setup: rules + skills (symlink, default) |
-| `./setup.sh --copy` | Full setup: rules + skills (copy files; re-run after changes) |
+| `./setup.sh --copy` | Full setup: rules + skills (copy files) |
 | `./setup.sh --rules-only` | Only update rules |
 | `./setup.sh --skills-only` | Only update skills |
 | `./setup.sh --agents` | Interactive agent picker |

@@ -50,6 +50,7 @@ RULES_DIR="$DOTFILES_DIR/rules"
 # profile so target paths land where the IDE can find them.
 TARGET_HOME="$HOME"
 COPY_MODE=false
+WSL_COPY=false  # installing from WSL into the Windows home
 if [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/null; then
   WIN_PROFILE="$(cmd.exe /C "echo %USERPROFILE%" 2>/dev/null | tr -d '\r' || true)"
   if [[ -n "$WIN_PROFILE" ]] && command -v wslpath &>/dev/null; then
@@ -57,11 +58,12 @@ if [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/nu
     if [[ -d "$WSL_HOME" ]]; then
       TARGET_HOME="$WSL_HOME"
       COPY_MODE=true  # Windows programs cannot follow symlinks made in WSL
+      WSL_COPY=true
       export SKILLGENIE_HOME="$TARGET_HOME"  # same target for skillgenie sync and doctor
       echo "ℹ WSL detected — targeting Windows home: $TARGET_HOME (copy mode)"
     fi
   fi
-  if [[ "$TARGET_HOME" == "$HOME" ]]; then
+  if ! $WSL_COPY; then
     echo "⚠ WSL detected, but the Windows home was not found. Installing into $HOME," >&2
     echo "  which Windows programs do not read. For those, run setup.sh in Git Bash." >&2
   fi
@@ -109,7 +111,7 @@ if $FULL; then
 fi
 
 if $COPY_MODE; then
-  echo "ℹ Copy mode: files will be copied (not symlinked)"
+  echo "ℹ Copy mode: skills will be copied (not symlinked)"
 fi
 
 if $AGENTS_ONLY && [[ -z "$AGENTS_REQUESTED" ]]; then
@@ -141,12 +143,23 @@ install_skill() {
   fi
 }
 
+# Under WSL: a real file in the Windows home. An unchanged copy is left alone.
+copy_file() {
+  local src="$1" dest="$2"
+  [[ ! -L "$dest" ]] && cmp -s "$src" "$dest" && return 0
+  rm -f "$dest"
+  cp "$src" "$dest"
+}
+
+# Link one rules file; copy it under WSL.
+place_rule() {
+  if $WSL_COPY; then copy_file "$1" "$2"; else ln -sf "$1" "$2"; fi
+}
+
 install_file() {
   local src="$1" dest="$2"
-  if $COPY_MODE; then
-    [[ ! -L "$dest" ]] && cmp -s "$src" "$dest" && return 0
-    rm -f "$dest"
-    cp "$src" "$dest"
+  if $WSL_COPY; then
+    copy_file "$src" "$dest"
     return 0
   fi
   # Skip when the link is already correct. Some agents keep their config dir
@@ -167,12 +180,30 @@ link_rules() {
   local dest="$1" label="$2"
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" && ! -L "$dest" ]] && ! cmp -s "$RULES_DIR/router.md" "$dest"; then
-    local backup="$BACKUP_DIR/$label-$(basename "$dest").$(date +%Y%m%d%H%M%S)"
+    local backup="$BACKUP_DIR/${label// /-}-$(basename "$dest").$(date +%Y%m%d%H%M%S)"
     mkdir -p "$BACKUP_DIR"
     cp "$dest" "$backup"
     echo "  ⚠ $label: existing rules backed up to $backup"
   fi
-  install_file "$RULES_DIR/router.md" "$dest"
+  if $COPY_MODE; then
+    rm -f "$dest"
+    cp "$RULES_DIR/router.md" "$dest"
+  else
+    install_file "$RULES_DIR/router.md" "$dest"
+  fi
+  echo "  ✓ $label: $dest"
+}
+
+# Claude Code, Codex, Copilot. The copy under WSL replaces a real file on every run,
+# so there the user's own file is backed up first (link_rules).
+install_router() {
+  local dest="$1" label="$2"
+  if $WSL_COPY; then
+    link_rules "$dest" "$label"
+    return 0
+  fi
+  mkdir -p "$(dirname "$dest")"
+  ln -sf "$RULES_DIR/router.md" "$dest"
   echo "  ✓ $label: $dest"
 }
 
@@ -260,7 +291,7 @@ RULES_GLOBAL="$TARGET_HOME/.agents/rules"
 mkdir -p "$RULES_GLOBAL"
 for f in "$RULES_DIR"/*.md; do
   [[ "$(basename "$f")" == "README.md" ]] && continue
-  install_file "$f" "$RULES_GLOBAL/$(basename "$f")"
+  place_rule "$f" "$RULES_GLOBAL/$(basename "$f")"
 done
 
 if command -v kiro &>/dev/null || [[ -d "$KIRO_DIR" ]]; then
@@ -272,35 +303,36 @@ if command -v kiro &>/dev/null || [[ -d "$KIRO_DIR" ]]; then
     f="$KIRO_DIR/$(basename "$rule")"
     [[ -e "$f" ]] || continue
     [[ -L "$f" ]] && continue
-    cmp -s "$rule" "$f" && continue  # our own copy from an earlier run
+    $WSL_COPY && cmp -s "$rule" "$f" && continue  # our own copy from an earlier run
     echo "  ⚠ Found existing file: $(basename "$f") — backing up to $BACKUP_DIR/"
     mkdir -p "$BACKUP_DIR"
     backup="$BACKUP_DIR/$(basename "$f")"
-    [[ -e "$backup" ]] && backup="$backup.$(date +%Y%m%d%H%M%S)"
+    # A later copy must not overwrite the user's own file from the first run
+    $WSL_COPY && [[ -e "$backup" ]] && backup="$backup.$(date +%Y%m%d%H%M%S)"
     mv "$f" "$backup"
   done
   for f in "$RULES_DIR"/*.md; do
-    install_file "$f" "$KIRO_DIR/$(basename "$f")"
+    place_rule "$f" "$KIRO_DIR/$(basename "$f")"
   done
-  echo "  ✓ Kiro: installed $(ls "$RULES_DIR"/*.md | wc -l | tr -d ' ') rule files"
+  echo "  ✓ Kiro: $($WSL_COPY && echo copied || echo symlinked) $(ls "$RULES_DIR"/*.md | wc -l | tr -d ' ') rule files"
 fi
 
 # ── 2. Claude Code: symlink router rules ──────────────────────────────────────
 if command -v claude &>/dev/null || [[ -d "$TARGET_HOME/.claude" ]]; then
   echo "→ Setting up Claude Code rules..."
-  link_rules "$CLAUDE_FILE" "claude"
+  install_router "$CLAUDE_FILE" "Claude Code"
 fi
 
 # ── 3. Codex: symlink router rules ───────────────────────────────────────────
 if command -v codex &>/dev/null || [[ -d "$TARGET_HOME/.codex" ]]; then
   echo "→ Setting up Codex rules..."
-  link_rules "$CODEX_FILE" "codex"
+  install_router "$CODEX_FILE" "Codex"
 fi
 
 # ── 4. GitHub Copilot: symlink router rules ──────────────────────────────────
 if command -v copilot &>/dev/null || [[ -d "$TARGET_HOME/.copilot" ]]; then
   echo "→ Setting up GitHub Copilot rules..."
-  link_rules "$COPILOT_FILE" "copilot"
+  install_router "$COPILOT_FILE" "GitHub Copilot"
 fi
 
 # ── 5. Devin, OpenCode, Gemini: symlink router rules ─────────────────────────
