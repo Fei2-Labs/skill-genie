@@ -3,7 +3,7 @@ name: "shared-memory"
 description: "Read and write project memory that ANY AI agent can find (Claude Code, Cursor, Codex, OpenClaw, Aider, ...). Defines a portable on-disk convention in the project repo plus a private layer for personal notes, and an optional real-time runtime layer (`.trellis/shared`) that parallel git worktrees share. Use when saving project knowledge that should survive across tools, when you suspect another agent's memory might be relevant, or when coordinating handoffs across worktrees."
 license: "MIT"
 allowed-tools: "Bash, Read, Write, Edit, Glob, Grep"
-metadata: {"version":"1.1.3","category":"cross-agent-coordination","triggers":["save to shared memory","remember this for all agents","what do agents know about this project","load project memory","shared memory","cross-agent memory","where is the project memory","find memory from other agents","global memory","worktree shared memory","cross-worktree handoff","agent shared state"],"license":"MIT","tags":["shared-memory","cross-agent-coordination","project-memory","workflow","worktree","handoff"],"hermes":{"tags":["shared-memory","cross-agent-coordination","project-memory","workflow","worktree","handoff"]}}
+metadata: {"version":"1.2.0","category":"cross-agent-coordination","triggers":["save to shared memory","remember this for all agents","what do agents know about this project","load project memory","shared memory","cross-agent memory","where is the project memory","find memory from other agents","global memory","worktree shared memory","cross-worktree handoff","agent shared state"],"license":"MIT","tags":["shared-memory","cross-agent-coordination","project-memory","workflow","worktree","handoff"],"hermes":{"tags":["shared-memory","cross-agent-coordination","project-memory","workflow","worktree","handoff"]}}
 ---
 
 # Shared Memory — cross-agent project knowledge
@@ -95,6 +95,73 @@ demand.
 
 Full specification:
 [references/worktree-shared-framework.md](references/worktree-shared-framework.md).
+
+## Storage backends
+
+Layers define *what* memory is and who may see it. A backend defines
+*where* it is stored. Two backends exist:
+
+- **files** (default) — the on-disk convention above. No configuration.
+- **hindsight** — Layer 1 (shared) and the optional global layer live in
+  a [Hindsight](https://hindsight.vectorize.io) memory bank, reached via
+  its MCP tools (`recall` / `retain` / `reflect`) or HTTP API. Layer 2
+  (private) stays as local files — it is machine-local by definition,
+  and moving it into a shared service only widens its exposure. Layer 3
+  (runtime) is unchanged.
+
+The backend is a **machine-local choice, never committed**. It is
+declared in `~/.shared-memory/config.yaml`:
+
+```yaml
+backend: hindsight          # files (default) | hindsight
+hindsight:
+  url: http://127.0.0.1:8888
+  bank_prefix: shared-memory
+```
+
+Bank names are derived from the project slug (same slug rule as
+Layer 2), never hard-coded per user or deployment:
+
+- Layer 1 shared → `<bank_prefix>::<slug>::shared`
+- global → `<bank_prefix>::global`
+
+### One source of truth per layer
+
+When the hindsight backend is configured, the bank is the source of
+truth for Layer 1. `.agents/memory/` then contains only a bridge
+`MEMORY.md` stating that this project's shared memory uses the
+hindsight backend (bank names derive from the template above; the URL
+lives in the local config, not in git). Do NOT dual-write memory files
+and bank entries — two writable copies always drift, and drift between
+a file and a bank is exactly the conflict this skill exists to prevent.
+
+An agent on a machine without the backend configured reads the bridge
+file and learns that shared memory lives elsewhere. It must not start
+a parallel file-based Layer 1, and must not conclude the project has
+no memory. It may still read/write Layer 2 and Layer 3 locally.
+
+### Backend operations
+
+- **Locate / read** (Operation 1): read `~/.shared-memory/config.yaml`
+  first. files → read the `MEMORY.md` indexes as before. hindsight →
+  `recall` from the shared (and global) bank with the task topic,
+  project and people involved; still read the Layer 2 index locally.
+- **Write** (Operation 2): classification (shared/private/global),
+  types, and the sensitive-content gate are unchanged and run before
+  any backend write. files → write the Markdown file + index line.
+  hindsight → `retain` the memory body with its type and date in the
+  text, using the memory `name` as `document_id` so re-retaining the
+  same memory updates it (upsert) instead of duplicating it.
+- **Synthesize**: hindsight `reflect` over the shared bank answers
+  "what do we know about X"; files backend reads the relevant entries.
+- **Migrate** (Operation 4): moving an existing file-based Layer 1 to
+  hindsight is per-memory, through the sensitive gate, exactly like
+  migrating from a single-agent store. Originals are archived or left
+  in place at the user's choice; after migration the bridge `MEMORY.md`
+  replaces the index.
+
+Secrets rules (§ What stays out of shared memory) apply to every
+backend. A bank is shared operational context, not secure storage.
 
 ## Memory file format
 
@@ -323,6 +390,9 @@ Never silently merge.
   runtime layer is enabled — sibling worktrees will not see them.
 - ❌ Overwriting another agent's runtime file instead of appending or
   writing to your own per-agent file.
+- ❌ Dual-writing Layer 1 to both files and a hindsight bank, or
+  hard-coding a deployment's bank name or URL into the repo or skill —
+  backend config is machine-local (`~/.shared-memory/config.yaml`).
 
 ## Implementation hints
 
@@ -345,3 +415,4 @@ Never silently merge.
 - ADR template / context docs / glossaries — repo docs that ARE shared
   memory in spirit, just unstructured. The skill respects them; it
   doesn't duplicate.
+

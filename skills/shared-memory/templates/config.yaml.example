@@ -1,0 +1,6 @@
+# ~/.shared-memory/config.yaml — machine-local, never commit this file.
+# Copy to ~/.shared-memory/config.yaml and adjust.
+backend: files            # files (default) | hindsight
+# hindsight:
+#   url: http://127.0.0.1:8888
+#   bank_prefix: shared-memory   # banks: <prefix>::<project-slug>::shared, <prefix>::global
